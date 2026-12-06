@@ -1,20 +1,9 @@
-
-// Promise Websocket Fix
-//
-// declare module 'express-promise-router' {
-//   import { RouterOptions } from 'express';
-//   import { Router } from 'express-ws';
-//
-//   function PromiseRouter(options?: RouterOptions): Router;
-//
-//   export default PromiseRouter;
-// }
-
 import * as core from "express-serve-static-core";
-import { ErrorResponse, User } from "./api";
+import { ErrorResponse } from "./api/commons";
+import { User } from "./api/users";
 
 declare module "express-serve-static-core" {
-  export interface RequestEx<P, ResBody, ReqData> extends core.Request<P, ResBody, any, any, any> {
+  export interface RequestEx<P, ResBody, ReqData> extends core.Request<P & core.ParamsDictionary, ResBody, any, any, any> {
     body: ReqData;
     user?: User | null;
   }
@@ -33,7 +22,7 @@ declare module "express-serve-static-core" {
       req: RequestEx<P, ResBody, ReqData>,
       res: ResponseEx<ResBody>,
       next: core.NextFunction,
-    ): void | Promise<void>;
+    ): void;
   }
   
   export interface ErrorRequestHandlerEx<
@@ -46,7 +35,7 @@ declare module "express-serve-static-core" {
       req: RequestEx<P, ResBody, ReqData>,
       res: ResponseEx<ResBody>,
       next: core.NextFunction,
-    ): void | Promise<void>;
+    ): void;
   }
   
   export interface IRouterMatcher<T> {

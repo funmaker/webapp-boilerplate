@@ -1,6 +1,6 @@
 import isNode from 'detect-node';
 import axios, { Canceler, AxiosRequestConfig } from 'axios';
-import { qsStringify } from './utils';
+import { qsStringify } from "../../types/api/utils";
 import { ClientError } from "./clientError";
 import { getCSRF } from "./csrf";
 
@@ -63,7 +63,7 @@ export default async function requestJSON<Res = void, Req = never>({ url = "", s
   } catch(err: any) {
     err = new ClientError(err);
     
-    if(!axios.isCancel(err.inner)) (err as ClientError).prepareNotify();
+    if(!err.isCancel) (err as ClientError).prepareNotify();
     
     throw err;
   }

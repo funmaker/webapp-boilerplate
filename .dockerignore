@@ -4,3 +4,7 @@
 dist
 prod
 node_modules
+build
+assets/*
+
+!.gitkeep

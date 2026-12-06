@@ -1,11 +1,10 @@
-import http from "http";
+import { ErrorCode, errorCodeMessages } from "../../types/api/errors";
 
-export default class HTTPError extends Error {
-  public headers: Record<string, string | number> = {};
+export default class HTTPError<T extends ErrorCode = ErrorCode> extends Error {
+  public headers: Dict<string | number> = {};
   
-  constructor(public status: number,
-              public publicMessage: string | undefined = http.STATUS_CODES[status],
-              message = publicMessage) {
+  constructor(public status: number, public code: T, ...params: Parameters<typeof errorCodeMessages[T]>) {
+    const message = (errorCodeMessages[code] as any)(...params);
     super(message);
     Error.captureStackTrace(this, HTTPError);
   }

@@ -1,6 +1,6 @@
 import React, { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios, { Canceler } from "axios";
-import { Config, InitialData } from "../../types/api";
+import { Config, InitialData } from "../../types/api/commons";
 import { ClientError } from "../helpers/clientError";
 import requestJSON from "../helpers/requestJSON";
 import { setCSRF } from "../helpers/csrf";
@@ -91,7 +91,7 @@ export function PageDataProvider({ initialData, children }: PageDataProviderProp
     return thisRef.promise;
   }, []);
   
-  const value = useMemo<PageDataContextState>(() => ({...state, fetch }), [state, fetch]);
+  const value = useMemo<PageDataContextState>(() => ({ ...state, fetch }), [state, fetch]);
   
   return (
     <PageDataContext.Provider value={value}>

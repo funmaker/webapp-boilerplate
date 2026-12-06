@@ -1,5 +1,11 @@
 {
   "compileOnSave": false,
+  "include": [
+    "**/*",
+  ],
+  "exclude": [
+    "node_modules",
+  ],
   "compilerOptions": {
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
@@ -7,7 +13,8 @@
       "dom",
       "es2015",
       "es2016",
-      "es2019"
+      "es2019",
+      "es2022"
     ],
     "jsx": "react",
     "target": "es2016",
@@ -25,6 +32,9 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "experimentalDecorators": true,
-    "downlevelIteration": true
+    "types": [
+      "node",
+      "webpack-env"
+    ]
   }
 }

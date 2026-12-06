@@ -8,7 +8,9 @@ import morgan from "morgan";
 import csrf from "csurf";
 import session from "express-session";
 import pgConnect from "connect-pg-simple";
-import { ErrorResponse } from "../types/api";
+import { ErrorCode } from "../types/api/errors";
+import { ErrorResponse } from "../types/api/commons";
+import { qsParse } from "../types/api/utils";
 import reactMiddleware from "./middlewares/reactMiddleware";
 import HTTPError from "./helpers/HTTPError";
 import configs from "./helpers/configs";
@@ -18,6 +20,8 @@ import { router as pagesRouter } from "./pages";
 
 const app = express();
 
+app.set("query parser", (str: string) => qsParse(str));
+
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 app.use(cookieParser());
@@ -26,9 +30,10 @@ app.use('/static', express.static('static'));
 if(process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
   app.use(require('./middlewares/webpackMiddleware').mount());
+  
+  app.use('/assets', express.static("assets"));
 } else {
-  app.use('/client.js', express.static('client.js'));
-  app.use('/style.css', express.static('style.css'));
+  app.use(express.static('public'));
 }
 
 const pgSession = pgConnect(session);
@@ -47,18 +52,19 @@ app.use('/api', apiRouter);
 app.use('/', pagesRouter);
 
 app.use((req, res, next) => {
-  next(new HTTPError(404, "Route not found"));
+  next(new HTTPError(404, ErrorCode.ROUTE_NOT_FOUND));
 });
 
 app.use((err: Partial<HTTPError>, req: expressCore.RequestEx<any, any, any>, res: expressCore.ResponseEx<ErrorResponse>, _next: expressCore.NextFunction) => {
-  if((err as any).code === 'EBADCSRFTOKEN') err = new HTTPError(401, "Bad CSRF token");
-  if(err.message !== "Route not found") console.error(err);
+  if((err as any).code === 'EBADCSRFTOKEN') err = new HTTPError(401, ErrorCode.VALIDATION_ERROR, "Bad CSRF token");
+  if(err.code !== ErrorCode.ROUTE_NOT_FOUND) console.error(err);
   
   const knownError = err instanceof HTTPError;
   const headers = knownError && err.headers || {};
   const status = knownError && err.status || 500;
   const error: ErrorResponse = {
     status,
+    code: knownError && err.code || ErrorCode.INTERNAL_SERVER_ERROR,
     message: knownError && err.message || http.STATUS_CODES[status] || "Something Happened",
     stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
   };

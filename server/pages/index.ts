@@ -1,7 +1,7 @@
 import os from 'os';
 import express from "express";
 import packageJSON from "../../package.json";
-import { IndexPageResponse } from "../../types/api";
+import { IndexPageResponse } from "../../types/api/pages";
 
 export const router = express.Router();
 
@@ -12,6 +12,10 @@ router.use((req, res, next) => {
 });
 
 // Pages go here
+
+router.get([
+  "/test",
+], (req, res) => res.react({}));
 
 router.get<never, IndexPageResponse>('/', async (req, res) => {
   res.react({

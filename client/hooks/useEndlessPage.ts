@@ -1,19 +1,23 @@
 import React, { Dispatch, useCallback, useEffect, useReducer, useRef } from "react";
-import axios, { Canceler } from "axios";
-import { useDebouncedCallback } from "use-debounce";
+import { Canceler } from "axios";
+import { ClientError } from "../helpers/clientError";
 import requestJSON from "../helpers/requestJSON";
-import useChange, { arrayCmp } from "./useChange";
-import useRefCache from "./useRefCache";
+import useDebounce from "./useDebounce";
 
-export interface EndlessPageOptions<Res, Req, I> {
+interface EndlessPageBaseOptions<Req, I> {
   pathname: string;
   search?: Omit<Req, 'page'>;
   initialPage?: I[];
-  responseMap: (response: Res) => I[];
   context?: React.RefObject<HTMLElement | null>;
   fetchOverride?: boolean;
   resetDebounce?: number;
 }
+
+export type EndlessPageOptions<Res, Req, I> = EndlessPageBaseOptions<Req, I> & (
+  [Res] extends [I[]]
+    ? { responseMap?: (response: Res) => I[] }
+    : { responseMap: (response: Res) => I[] }
+);
 
 interface EndlessPageState<I> {
   items: I[];
@@ -23,7 +27,8 @@ interface EndlessPageState<I> {
 }
 
 type EndlessPageAction<I> = { kind: "fetchStart" | "fetchFail" | "fetchEnd" | "reset" }
-                          | { kind: "fetchSuccess"; items: I[] };
+  | { kind: "fetchSuccess"; items: I[] }
+  | { kind: "setItems"; items: I[] };
 
 function endlessPageReducer<I>(state: EndlessPageState<I>, action: EndlessPageAction<I>): EndlessPageState<I> {
   switch(action.kind) {
@@ -41,6 +46,12 @@ function endlessPageReducer<I>(state: EndlessPageState<I>, action: EndlessPageAc
         fetching: false,
       };
     
+    case "setItems":
+      return {
+        ...state,
+        items: action.items,
+      };
+    
     case "fetchEnd":
     case "fetchFail":
       return {
@@ -55,6 +66,7 @@ function endlessPageReducer<I>(state: EndlessPageState<I>, action: EndlessPageAc
         items: [],
         page: 0,
         end: false,
+        fetching: false,
       };
     
     default:
@@ -69,20 +81,23 @@ export interface Pageable {
 export default function useEndlessPage<Res, Req extends Pageable, I>(options: EndlessPageOptions<Res, Req, I>, deps: any[]) {
   const cancelRef = useRef<Canceler | null>(null);
   const fetchingRef = useRef(false);
-  const optionsRef = useRefCache(options);
+  const optionsRef = useRef(options);
+  const mountedRef = useRef(false);
   const context = options.context;
+  
+  useEffect(() => { optionsRef.current = options; }, [options]);
   
   const [state, dispatch] = useReducer(endlessPageReducer, {
     items: options.initialPage || [],
     page: options.initialPage ? 1 : 0,
-    end: false,
+    end: !!options.initialPage && options.initialPage.length === 0,
     fetching: false,
   }) as [EndlessPageState<I>, Dispatch<EndlessPageAction<I>>];
   const stateRef = useRef(state);
   stateRef.current = state;
   
   const requestNext = useCallback(async () => {
-    if(fetchingRef.current || stateRef.current.end) return;
+    if(fetchingRef.current || stateRef.current.end || stateRef.current.fetching) return;
     
     fetchingRef.current = true;
     dispatch({ kind: "fetchStart" });
@@ -97,7 +112,8 @@ export default function useEndlessPage<Res, Req extends Pageable, I>(options: En
         cancelCb: cancel => cancelRef.current = cancel,
       });
       
-      const items = optionsRef.current.responseMap(response);
+      const { responseMap } = optionsRef.current;
+      const items = responseMap ? responseMap(response) : response as I[];
       
       if(items.length > 0) {
         dispatch({ kind: "fetchSuccess", items });
@@ -105,8 +121,10 @@ export default function useEndlessPage<Res, Req extends Pageable, I>(options: En
         dispatch({ kind: "fetchEnd" });
       }
     } catch(e) {
-      if(!(e instanceof axios.Cancel)) {
+      if(!(e instanceof ClientError && e.isCancel)) {
         dispatch({ kind: "fetchFail" });
+      } else {
+        dispatch({ kind: "reset" });
       }
     } finally {
       cancelRef.current = null;
@@ -114,20 +132,24 @@ export default function useEndlessPage<Res, Req extends Pageable, I>(options: En
     }
   }, [optionsRef]);
   
-  const reset = useDebouncedCallback(() => {
-    if(cancelRef.current) cancelRef.current();
-    dispatch({ kind: "reset" });
-  }, options.resetDebounce || 0);
+  const reset = useDebounce(() => {
+    if(cancelRef.current) {
+      cancelRef.current(); // The cancelled request dispatches the reset
+    } else {
+      stateRef.current = { ...stateRef.current, page: 0 }; // A request can start before the next render
+      dispatch({ kind: "reset" });
+    }
+  }, [], options.resetDebounce || 0);
+  
+  const setItems = useCallback((items: I[]) => dispatch({ kind: "setItems", items }), []);
   
   const checkScroll = useCallback((ev?: Event) => {
     if(ev && ev.type === "scroll") {
       if(ev.target !== document && ev.target !== optionsRef.current.context?.current) return;
     }
     
-    if(reset.isPending()) return;
-    
     if(optionsRef.current.fetchOverride !== undefined) {
-      if(optionsRef.current.fetchOverride) requestNext().catch(console.error);
+      if(optionsRef.current.fetchOverride) void requestNext();
       
       return;
     }
@@ -148,10 +170,12 @@ export default function useEndlessPage<Res, Req extends Pageable, I>(options: En
       innerHeight = window.innerHeight;
     }
     
-    if(scrollHeight - bottomPosition <= innerHeight * 0.5) requestNext().catch(console.error);
-  }, [context, optionsRef, requestNext, reset]);
+    if(scrollHeight - bottomPosition <= innerHeight * 0.5) void requestNext();
+  }, [context, optionsRef, requestNext]);
   
-  useChange(deps, reset, arrayCmp);
+  useEffect(() => {
+    if(mountedRef.current) void reset();
+  }, [...deps, reset]); // eslint-disable-line react-hooks/exhaustive-deps
   
   useEffect(() => checkScroll(), [checkScroll, state.items, options.fetchOverride]); // remember to trigger checkScroll also whenever new page is fetched(state.items changed) or fetchOverride changed
   
@@ -165,5 +189,10 @@ export default function useEndlessPage<Res, Req extends Pageable, I>(options: En
     };
   }, [checkScroll]);
   
-  return { ...state, requestNext, reset };
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => void (mountedRef.current = false);
+  }, []);
+  
+  return { ...state, requestNext, reset, setItems };
 }

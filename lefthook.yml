@@ -1,0 +1,7 @@
+# Git hooks, installed by `npm install` (lefthook's postinstall); skip once with `git commit --no-verify`
+pre-commit:
+  parallel: true
+  commands:
+    lint:
+      glob: "*.{ts,tsx}"
+      run: npx eslint --max-warnings 0 {staged_files}

@@ -11,8 +11,9 @@ function tryRead(filename: string) {
 
 const pack = {
   ...tryRead("package.json"),
+  type: "commonjs",
   scripts: {
-    start: "node server.js",
+    start: "node server.cjs",
   },
 };
 delete pack.devDependencies;

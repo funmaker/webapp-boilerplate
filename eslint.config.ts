@@ -52,7 +52,6 @@ export default defineConfig([
     rules: {
       "react-hooks/refs": "off", // TODO: FIX
       
-      "@stylistic/array-bracket-spacing": ["warn", "never"],
       "@stylistic/arrow-parens": ["warn", "as-needed"],
       "@stylistic/arrow-spacing": "warn",
       "@stylistic/block-spacing": ["warn", "always"],
@@ -106,8 +105,10 @@ export default defineConfig([
       "@stylistic/jsx-equals-spacing": "warn",
       "@stylistic/jsx-first-prop-new-line": "off",
       "@stylistic/jsx-indent-props": ["warn", "first"],
+      "@stylistic/jsx-max-props-per-line": "off",
       "@stylistic/jsx-one-expression-per-line": "off",
       "@stylistic/jsx-pascal-case": "warn",
+      "@stylistic/jsx-wrap-multilines": "off",
       "@stylistic/jsx-tag-spacing": "warn",
       "@stylistic/key-spacing": "warn",
       "@stylistic/keyword-spacing": ["warn", {
@@ -133,6 +134,7 @@ export default defineConfig([
       "@stylistic/lines-between-class-members": ["warn", "always", {
         exceptAfterSingleLine: true,
       }],
+      "@stylistic/list-style": ["off"], // TODO: eslint-stylistic/eslint-stylistic/issues/1354
       "@stylistic/max-statements-per-line": "off",
       "@stylistic/member-delimiter-style": ["warn", {
         multiline: {
@@ -144,7 +146,6 @@ export default defineConfig([
           requireLast: false,
         },
       }],
-      "@stylistic/no-empty": "off",
       "@stylistic/no-extra-semi": "warn",
       "@stylistic/no-mixed-operators": "off",
       "@stylistic/no-mixed-spaces-and-tabs": "warn",
@@ -159,12 +160,10 @@ export default defineConfig([
         skipBlankLines: true,
       }],
       "@stylistic/no-whitespace-before-property": "warn",
-      "@stylistic/object-curly-newline": ["warn", {
-        consistent: true,
-      }],
-      "@stylistic/object-curly-spacing": ["warn", "always"],
       "@stylistic/padded-blocks": ["warn", "never"],
+      "@stylistic/quote-props": ["warn", "consistent-as-needed"],
       "@stylistic/quotes": "off",
+      "@stylistic/rest-spread-spacing": "warn",
       "@stylistic/semi": ["warn", "always"],
       "@stylistic/semi-spacing": "warn",
       "@stylistic/semi-style": "warn",
@@ -234,6 +233,7 @@ export default defineConfig([
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-inferrable-types": "warn",
       "@typescript-eslint/no-misused-new": "error",
+      "@typescript-eslint/no-misused-promises": "off",
       "@typescript-eslint/no-namespace": "error",
       "@typescript-eslint/no-redeclare": "warn",
       "@typescript-eslint/no-require-imports": "off",
@@ -286,7 +286,6 @@ export default defineConfig([
       "no-fallthrough": "warn",
       "no-inner-declarations": "warn",
       "no-lonely-if": "warn",
-      "no-negated-in-lhs": "warn",
       "no-octal": "warn",
       "no-prototype-builtins": "off",
       "no-redeclare": "off",
@@ -296,6 +295,7 @@ export default defineConfig([
       "no-unexpected-multiline": "warn",
       "no-unneeded-ternary": "warn",
       "no-unreachable": "warn",
+      "no-unsafe-negation": "warn",
       "no-useless-computed-key": "warn",
       "no-useless-rename": "warn",
       "no-var": "warn",
@@ -307,9 +307,8 @@ export default defineConfig([
       }],
       "prefer-rest-params": "warn",
       "prefer-spread": "warn",
-      "quote-props": ["warn", "consistent-as-needed"],
       "react-hooks/exhaustive-deps": ["warn", {
-        additionalHooks: "(useAsyncCallback)",
+        additionalHooks: "(useAsyncCallback|useDebounce)",
       }],
       "react-hooks/rules-of-hooks": "error",
       "react/jsx-boolean-value": "warn",
@@ -335,7 +334,6 @@ export default defineConfig([
         ],
       }],
       "react/void-dom-elements-no-children": "warn",
-      "rest-spread-spacing": "warn",
       "use-isnan": "warn",
       "valid-typeof": "warn",
     },

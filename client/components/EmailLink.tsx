@@ -10,9 +10,9 @@ export default function EmailLink({ address, children, ...rest }: EmailLinkProps
   const rss = useSSR();
   if(rss) return null;
   
-  const link = window.atob(address);
+  const link = atob(address);
   if(!children) children = link;
   
-  return <Link external to={`mailto://${link}`} {...rest}>{children}</Link>;
+  return <Link external to={`mailto:${link}`} {...rest}>{children}</Link>;
 }
 

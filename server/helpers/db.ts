@@ -1,4 +1,4 @@
-import { Pool, PoolClient, QueryResultRow, types } from 'pg';
+import { DatabaseError, Pool, PoolClient, QueryResultRow, types } from 'pg';
 import SQL, { SQLStatement } from "sql-template-strings";
 import configs from './configs';
 import migrate from './migration';
@@ -10,27 +10,39 @@ export const pool = new Pool(configs.db);
 export const migration = migrate(pool).catch(console.error);
 
 type Callback = () => any;
-type ErrCallback = (err: Error) => any;
+type ErrCallback = (err: Error) => void | Promise<void>;
 
 export class Db {
   constructor(public inner: Pool | PoolClient) {}
   
-  async queryFirst<T extends QueryResultRow>(query: SQLStatement) {
-    await migration;
-    const { rows } = await this.inner.query<T>(query);
-    if(rows.length <= 0) return null;
+  async queryFirst<T extends QueryResultRow>(query: SQLStatement, errMap?: ErrCallback) {
+    const { rows } = await this.query<T>(query, errMap);
+    return rows[0] ?? null;
+  }
+  
+  async queryFirstOrThrow<T extends QueryResultRow>(query: SQLStatement, errMap?: ErrCallback) {
+    const { rows } = await this.query<T>(query, errMap);
+    if(rows.length <= 0) {
+      const err = new NoRowsError();
+      await errMap?.(err);
+      throw err;
+    }
     return rows[0];
   }
   
-  async queryAll<T extends QueryResultRow>(query: SQLStatement) {
-    await migration;
-    const { rows } = await this.inner.query<T>(query);
+  async queryAll<T extends QueryResultRow>(query: SQLStatement, errMap?: ErrCallback) {
+    const { rows } = await this.query<T>(query, errMap);
     return rows;
   }
   
-  async query<T extends QueryResultRow>(query: SQLStatement) {
+  async query<T extends QueryResultRow>(query: SQLStatement, errMap?: ErrCallback) {
     await migration;
-    return await this.inner.query<T>(query);
+    try {
+      return await this.inner.query<T>(query);
+    } catch(error) {
+      await errMap?.(error as Error);
+      throw error;
+    }
   }
   
   async transaction<R>(callback: (client: DbTransaction) => Promise<R>): Promise<R> {
@@ -162,6 +174,49 @@ export function toTimestampMs(timestamp: number | undefined | null) {
   else return SQL`to_timestamp_ms(${timestamp})`;
 }
 
+export function toIntervalMs(interval: number | undefined | null) {
+  if(interval === undefined || interval === null) return interval;
+  else return SQL`to_interval_ms(${interval})`;
+}
+
 export function currentTimestamp() {
   return SQL`CURRENT_TIMESTAMP`;
+}
+
+export class NoRowsError extends Error {
+  constructor() {
+    super("The query returned no rows.");
+    this.name = "NoRowsError";
+  }
+}
+
+export enum PgErrorCode {
+  FOREIGN_KEY_VIOLATION = "23503",
+  UNIQUE_VIOLATION = "23505",
+}
+
+// Columns of the key a constraint violation is about, eg `Key (lower(email))=(...) already exists.` -> "lower(email)"
+function violatedKey(err: unknown, code: PgErrorCode) {
+  if(!(err instanceof DatabaseError) || err.code !== code) return null;
+  return /^Key \((.*?)\)=/.exec(err.detail ?? "")?.[1] ?? null;
+}
+
+function isViolation(code: PgErrorCode, err: unknown, column: string) {
+  const key = violatedKey(err, code);
+  return key !== null && new RegExp(`\\b${column}\\b`).test(key);
+}
+
+// Whether err is a unique violation on a key including column
+export function isUniqueErr(err: unknown, column: string) {
+  return isViolation(PgErrorCode.UNIQUE_VIOLATION, err, column);
+}
+
+// Whether err is a missing foreign key target for column
+export function isForeignKeyErr(err: unknown, column: string) {
+  return isViolation(PgErrorCode.FOREIGN_KEY_VIOLATION, err, column);
+}
+
+// Whether err is queryFirstOrThrow's error for a query that returned no rows
+export function isNoRowsErr(err: unknown) {
+  return err instanceof NoRowsError;
 }

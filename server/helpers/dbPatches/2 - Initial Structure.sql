@@ -19,3 +19,15 @@ CREATE OR REPLACE FUNCTION to_timestamp_ms(t FLOAT) RETURNS TIMESTAMPTZ AS $$
   END;
 $$ LANGUAGE plpgsql;
 
+CREATE OR REPLACE FUNCTION from_interval_ms(t INTERVAL) RETURNS FLOAT AS $$
+  BEGIN
+    RETURN EXTRACT(EPOCH FROM t) * 1000.0;
+  END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION to_interval_ms(t FLOAT) RETURNS INTERVAL AS $$
+  BEGIN
+    RETURN make_interval(secs => t / 1000.0);
+  END;
+$$ LANGUAGE plpgsql;
+

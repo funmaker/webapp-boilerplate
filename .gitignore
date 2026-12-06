@@ -3,3 +3,6 @@
 /prod
 /build
 /node_modules
+/assets/*
+
+!.gitkeep
